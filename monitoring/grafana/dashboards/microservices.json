@@ -1,0 +1,1777 @@
+{
+    "uid":  "microservices",
+    "title":  "Microservices Monitoring",
+    "description":  "JVM, CPU, HTTP and health metrics of the Spring Boot services (Actuator + Micrometer).",
+    "tags":  [
+                 "spring-boot",
+                 "jvm",
+                 "kafka"
+             ],
+    "schemaVersion":  39,
+    "version":  2,
+    "editable":  true,
+    "graphTooltip":  1,
+    "refresh":  "10s",
+    "time":  {
+                 "from":  "now-30m",
+                 "to":  "now"
+             },
+    "timezone":  "browser",
+    "templating":  {
+                       "list":  [
+                                    {
+                                        "name":  "application",
+                                        "label":  "Application",
+                                        "type":  "query",
+                                        "datasource":  {
+                                                           "type":  "prometheus",
+                                                           "uid":  "prometheus"
+                                                       },
+                                        "query":  {
+                                                      "query":  "label_values(jvm_memory_used_bytes, application)",
+                                                      "refId":  "var"
+                                                  },
+                                        "definition":  "label_values(jvm_memory_used_bytes, application)",
+                                        "refresh":  2,
+                                        "includeAll":  true,
+                                        "multi":  true,
+                                        "allValue":  ".*",
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  "All",
+                                                        "value":  "$__all"
+                                                    },
+                                        "sort":  1
+                                    }
+                                ]
+                   },
+    "annotations":  {
+                        "list":  [
+                                     {
+                                         "name":  "Service restarts",
+                                         "datasource":  {
+                                                            "type":  "prometheus",
+                                                            "uid":  "prometheus"
+                                                        },
+                                         "enable":  true,
+                                         "iconColor":  "orange",
+                                         "expr":  "changes(process_start_time_seconds{job=~\"kafka-(producer|consumer)-service\"}[$__interval]) \u003e 0",
+                                         "titleFormat":  "Restart",
+                                         "textFormat":  "{{job}} restarted",
+                                         "step":  "30s"
+                                     }
+                                 ]
+                    },
+    "panels":  [
+                   {
+                       "id":  1,
+                       "type":  "row",
+                       "title":  "Health",
+                       "collapsed":  false,
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  0,
+                                       "w":  24,
+                                       "h":  1
+                                   },
+                       "panels":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  2,
+                       "type":  "stat",
+                       "title":  "Application health",
+                       "description":  "Prometheus can scrape the service\u0027s /actuator/prometheus endpoint (up).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  1,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "min by (job) (up{job=~\"kafka-(producer|consumer)-service\"})",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+                                                                             {
+                                                                                 "type":  "value",
+                                                                                 "options":  {
+                                                                                                 "0":  {
+                                                                                                           "text":  "DOWN",
+                                                                                                           "color":  "red"
+                                                                                                       },
+                                                                                                 "1":  {
+                                                                                                           "text":  "UP",
+                                                                                                           "color":  "green"
+                                                                                                       }
+                                                                                             }
+                                                                             }
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  3,
+                       "type":  "stat",
+                       "title":  "Uptime",
+                       "description":  "Time since the JVM started.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  6,
+                                       "y":  1,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max by (application) (process_uptime_seconds{application=~\"$application\"})",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  4,
+                       "type":  "stat",
+                       "title":  "HTTP error rate (5xx)",
+                       "description":  "Share of requests answered with 5xx in the last 5 minutes.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  1,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(rate(http_server_requests_seconds_count{application=~\"$application\",status=~\"5..\",uri!~\"/actuator.*\"}[5m])) / sum(rate(http_server_requests_seconds_count{application=~\"$application\",uri!~\"/actuator.*\"}[5m])) or vector(0)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percentunit",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  0.01
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "decimals":  2
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  5,
+                       "type":  "stat",
+                       "title":  "Live threads",
+                       "description":  "Current number of live JVM threads.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  18,
+                                       "y":  1,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(jvm_threads_live_threads{application=~\"$application\"})",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  6,
+                       "type":  "row",
+                       "title":  "JVM memory and CPU",
+                       "collapsed":  false,
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  5,
+                                       "w":  24,
+                                       "h":  1
+                                   },
+                       "panels":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  7,
+                       "type":  "timeseries",
+                       "title":  "JVM memory usage",
+                       "description":  "Used memory per area (heap, non-heap).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  6,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application, area) (jvm_memory_used_bytes{application=~\"$application\"})",
+                                           "legendFormat":  "{{application}} {{area}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "bytes",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  8,
+                       "type":  "timeseries",
+                       "title":  "Heap utilization",
+                       "description":  "Used heap divided by the maximum heap.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  6,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application) (jvm_memory_used_bytes{application=~\"$application\",area=\"heap\"}) / sum by (application) (jvm_memory_max_bytes{application=~\"$application\",area=\"heap\"} \u003e 0)",
+                                           "legendFormat":  "{{application}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percentunit",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  9,
+                       "type":  "timeseries",
+                       "title":  "CPU usage",
+                       "description":  "Process CPU usage (share of one machine).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  14,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "process_cpu_usage{application=~\"$application\"}",
+                                           "legendFormat":  "{{application}} process",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "system_cpu_usage{application=~\"$application\"}",
+                                           "legendFormat":  "{{application}} system",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percentunit",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  10,
+                       "type":  "timeseries",
+                       "title":  "Garbage collection",
+                       "description":  "GC pauses per second and time spent in GC pauses.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  14,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application, action) (rate(jvm_gc_pause_seconds_count{application=~\"$application\"}[1m]))",
+                                           "legendFormat":  "{{application}} {{action}} pauses/s",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application) (rate(jvm_gc_pause_seconds_sum{application=~\"$application\"}[1m]))",
+                                           "legendFormat":  "{{application}} pause time (s/s)",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  11,
+                       "type":  "timeseries",
+                       "title":  "Thread count",
+                       "description":  "Live, daemon and peak threads.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  22,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "jvm_threads_live_threads{application=~\"$application\"}",
+                                           "legendFormat":  "{{application}} live",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "jvm_threads_daemon_threads{application=~\"$application\"}",
+                                           "legendFormat":  "{{application}} daemon",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "jvm_threads_peak_threads{application=~\"$application\"}",
+                                           "legendFormat":  "{{application}} peak",
+                                           "refId":  "C",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  12,
+                       "type":  "timeseries",
+                       "title":  "Heap used per memory pool",
+                       "description":  "G1 pools of the heap.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  22,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application, id) (jvm_memory_used_bytes{application=~\"$application\",area=\"heap\"})",
+                                           "legendFormat":  "{{application}} {{id}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "bytes",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  15,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "normal",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  13,
+                       "type":  "row",
+                       "title":  "HTTP",
+                       "collapsed":  false,
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  30,
+                                       "w":  24,
+                                       "h":  1
+                                   },
+                       "panels":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  14,
+                       "type":  "timeseries",
+                       "title":  "HTTP request count",
+                       "description":  "Requests per second by service and status (actuator excluded).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  31,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application, status) (rate(http_server_requests_seconds_count{application=~\"$application\",uri!~\"/actuator.*\"}[1m]))",
+                                           "legendFormat":  "{{application}} {{status}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "reqps",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  15,
+                       "type":  "timeseries",
+                       "title":  "HTTP response latency",
+                       "description":  "Average and maximum response time (actuator excluded).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  31,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application) (rate(http_server_requests_seconds_sum{application=~\"$application\",uri!~\"/actuator.*\"}[1m])) / sum by (application) (rate(http_server_requests_seconds_count{application=~\"$application\",uri!~\"/actuator.*\"}[1m]))",
+                                           "legendFormat":  "{{application}} average",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max by (application) (http_server_requests_seconds_max{application=~\"$application\",uri!~\"/actuator.*\"})",
+                                           "legendFormat":  "{{application}} max",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  16,
+                       "type":  "timeseries",
+                       "title":  "HTTP error rate",
+                       "description":  "4xx and 5xx responses per second.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  39,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application, status) (rate(http_server_requests_seconds_count{application=~\"$application\",status=~\"[45]..\",uri!~\"/actuator.*\"}[1m]))",
+                                           "legendFormat":  "{{application}} {{status}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "reqps",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  17,
+                       "type":  "timeseries",
+                       "title":  "Requests per endpoint",
+                       "description":  "Requests per second by URI template.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  39,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application, uri) (rate(http_server_requests_seconds_count{application=~\"$application\",uri!~\"/actuator.*\"}[1m]))",
+                                           "legendFormat":  "{{application}} {{uri}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "reqps",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  60,
+                       "type":  "row",
+                       "title":  "Logs, database and system",
+                       "collapsed":  false,
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  47,
+                                       "w":  24,
+                                       "h":  1
+                                   },
+                       "panels":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  61,
+                       "type":  "stat",
+                       "title":  "ERROR log lines",
+                       "description":  "ERROR log lines since start, for the selected applications.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  48,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(logback_events_total{application=~\"$application\",level=\"error\"}) or vector(0)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  62,
+                       "type":  "stat",
+                       "title":  "WARN log lines",
+                       "description":  "WARN log lines since start, for the selected applications.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  6,
+                                       "y":  48,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(logback_events_total{application=~\"$application\",level=\"warn\"}) or vector(0)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "orange",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  63,
+                       "type":  "stat",
+                       "title":  "DB connection timeouts",
+                       "description":  "Times a database connection could not be obtained in time (consumer).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  48,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(hikaricp_connections_timeout_total{application=~\"$application\"}) or vector(0)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  64,
+                       "type":  "stat",
+                       "title":  "Open file descriptors",
+                       "description":  "Open file descriptors of the selected applications.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  18,
+                                       "y":  48,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(process_files_open_files{application=~\"$application\"})",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "blue",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  65,
+                       "type":  "timeseries",
+                       "title":  "Log events by level",
+                       "description":  "WARN and ERROR log lines per second.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  52,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application, level) (rate(logback_events_total{application=~\"$application\",level=~\"warn|error\"}[$__rate_interval]))",
+                                           "legendFormat":  "{{application}} {{level}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "ops",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  66,
+                       "type":  "timeseries",
+                       "title":  "Database connection pool",
+                       "description":  "HikariCP pool of the consumer: active, idle and pending connections.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  52,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application) (hikaricp_connections_active{application=~\"$application\"})",
+                                           "legendFormat":  "{{application}} active",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application) (hikaricp_connections_idle{application=~\"$application\"})",
+                                           "legendFormat":  "{{application}} idle",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application) (hikaricp_connections_pending{application=~\"$application\"})",
+                                           "legendFormat":  "{{application}} pending",
+                                           "refId":  "C",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  67,
+                       "type":  "timeseries",
+                       "title":  "System load average (1 m)",
+                       "description":  "Load average of the host as seen by the JVM, with the CPU count for comparison.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  60,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max by (application) (system_load_average_1m{application=~\"$application\"})",
+                                           "legendFormat":  "{{application}} load",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max by (application) (system_cpu_count{application=~\"$application\"})",
+                                           "legendFormat":  "{{application}} cpus",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  68,
+                       "type":  "timeseries",
+                       "title":  "File descriptors",
+                       "description":  "Open file descriptors against the process limit.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  60,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (application) (process_files_open_files{application=~\"$application\"})",
+                                           "legendFormat":  "{{application}} open",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max by (application) (process_files_max_files{application=~\"$application\"})",
+                                           "legendFormat":  "{{application}} limit",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   }
+               ],
+    "links":  [
+                  {
+                      "type":  "dashboards",
+                      "title":  "Kafka dashboards",
+                      "asDropdown":  true,
+                      "tags":  [
+                                   "kafka"
+                               ],
+                      "includeVars":  true,
+                      "keepTime":  true,
+                      "icon":  "external link"
+                  }
+              ]
+}

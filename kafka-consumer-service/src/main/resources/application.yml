@@ -1,0 +1,157 @@
+spring:
+  application:
+    name: kafka-consumer-service
+  threads:
+    virtual:
+      enabled: false                      # listener threads are platform threads managed by the container
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  datasource:
+    # Credentials come from the environment only (see .env.example / docker-compose.yml).
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:kafka_demo_db}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      pool-name: consumer-pool
+      maximum-pool-size: ${DB_POOL_MAX:10}       # >= listener concurrency (3) + REST requests
+      minimum-idle: 2
+      connection-timeout: 10000                  # ms to wait for a free connection before failing
+      idle-timeout: 300000
+      max-lifetime: 1500000                      # recycle connections before the server/network drops them
+      validation-timeout: 3000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate                         # schema is owned by Liquibase; Hibernate only validates it
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+  liquibase:
+    enabled: true
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    client-id: ${spring.application.name}
+    consumer:
+      group-id: ${app.kafka.consumer.group-id}
+      auto-offset-reset: earliest         # new group without committed offset starts at the beginning
+      enable-auto-commit: false           # offsets are committed by the listener container after processing
+      max-poll-records: 50                # upper bound for one poll() and for one batch in batch mode
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      # ErrorHandlingDeserializer wraps JsonDeserializer so a bad message does not poison the partition.
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      properties:
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
+        spring.json.trusted.packages: com.sid.app.kafka.consumer.dto   # only these packages may be instantiated
+        spring.json.use.type.headers: false                         # ignore producer class names, use default type
+        spring.json.value.default.type: com.sid.app.kafka.consumer.dto.KafkaEventMessage
+        isolation.level: read_committed   # skip records of aborted producer transactions (none used in this demo)
+        session.timeout.ms: 30000         # broker removes a consumer without heartbeat after this time
+        heartbeat.interval.ms: 10000      # about one third of session.timeout.ms
+        max.poll.interval.ms: 300000      # max time between poll() calls, bounds processing + back off per batch
+        metadata.max.age.ms: 10000        # discover newly created topics quickly
+        allow.auto.create.topics: false   # never create topics from the consumer
+    producer:                             # used only to publish to the retry and dead-letter topics
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 5000
+        max.block.ms: 8000
+        spring.json.add.type.headers: false
+    listener:
+      missing-topics-fatal: false
+
+server:
+  port: 8082
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      cors:
+        allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}
+        allowed-methods: GET,OPTIONS
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+app:
+  cors:
+    # Browser origins (comma separated) allowed to call the API, e.g. the React management UI.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}
+  security:
+    admin:
+      # Protects POST /api/consumer/** (pause, resume, start, stop listeners). Empty = those calls are refused.
+      username: ${KAFKA_ADMIN_USERNAME:}
+      password: ${KAFKA_ADMIN_PASSWORD:}
+  kafka:
+    topics:
+      events: ${KAFKA_TOPIC_EVENTS:demo_events}
+      retry: ${KAFKA_TOPIC_RETRY:demo_events_retry}
+      dlt: ${KAFKA_TOPIC_DLT:demo_events_dlt}
+    consumer:
+      group-id: ${KAFKA_CONSUMER_GROUP_ID:demo-events-consumer-group}
+      retry-group-id: ${KAFKA_CONSUMER_RETRY_GROUP_ID:demo-events-retry-group}
+      dlt-group-id: ${KAFKA_CONSUMER_DLT_GROUP_ID:demo-events-dlt-group}
+      mode: ${KAFKA_CONSUMER_MODE:single}     # single | batch
+      concurrency: ${KAFKA_CONSUMER_CONCURRENCY:3}   # threads for the main listener, <= number of partitions
+    retry:
+      in-place-max-retries: 2                 # extra attempts on the main listener (3 attempts in total)
+      in-place-initial-interval-ms: 500
+      in-place-multiplier: 2.0
+      in-place-max-interval-ms: 5000
+      retry-topic-delay-ms: ${KAFKA_RETRY_TOPIC_DELAY_MS:5000}
+      retry-topic-max-retries: 2              # extra attempts on the retry topic listener
+      retry-topic-interval-ms: 1000
+    simulation:
+      fail-product-prefix: ${SIMULATION_FAIL_PREFIX:FAIL}      # productId FAIL-* always fails
+      flaky-product-prefix: ${SIMULATION_FLAKY_PREFIX:FLAKY}   # productId FLAKY-* fails the first attempts
+      flaky-failures: 3
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},correlationId=%X{correlationId:-}]"
+  level:
+    root: INFO
+    # INFO = one line per message. DEBUG adds the message payload and per-message details (may contain personal data).
+    com.sid.app.kafka: ${LOG_LEVEL_APP:INFO}
+    org.apache.kafka.clients: WARN
+    org.apache.kafka.clients.consumer.internals.ConsumerCoordinator: WARN
+    org.springframework.kafka.listener: INFO
+
+---
+spring:
+  config:
+    activate:
+      on-profile: json
+logging:
+  structured:
+    format:
+      console: logstash

@@ -1,0 +1,106 @@
+# Docker part of the MANUAL setup.
+#
+# Kafka and the two Spring Boot services run on your machine (see README, "Run the services manually").
+# This file only starts the tools around them in Docker:
+#   kafka-ui, kafka-exporter, prometheus, grafana and (optional) postgres.
+#
+#   docker compose -f manual-setup/docker-compose.manual.yml up -d
+#   docker compose -f manual-setup/docker-compose.manual.yml --profile db up -d      (adds PostgreSQL)
+#   docker compose -f manual-setup/docker-compose.manual.yml down
+#
+# Do not run it together with the full docker-compose.yml: both use the same host ports.
+# host.docker.internal is the address of your machine as seen from a container. Docker Desktop and Rancher Desktop
+# define it automatically. On Linux add "extra_hosts: [host.docker.internal:host-gateway]" to kafka-ui,
+# kafka-exporter and prometheus.
+
+name: spring-boot-kafka-control-center-service-manual
+
+services:
+  # Optional PostgreSQL. Skip it (no --profile db) when PostgreSQL is installed on your machine.
+  postgres:
+    image: postgres:16.3-alpine
+    profiles: ["db"]
+    container_name: postgres
+    ports:
+      # change the host port with POSTGRES_PORT when 5432 is already used by a PostgreSQL on your machine (then also set DB_PORT)
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kafka_demo_db}
+      POSTGRES_USER: ${POSTGRES_USER:-kafka_demo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - manual-net
+
+  # Web UI for the Kafka broker that runs on your machine (DOCKER listener, port 19092).
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1
+    container_name: kafka-ui
+    ports:
+      - "8085:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: manual-kafka
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: host.docker.internal:19092
+      DYNAMIC_CONFIG_ENABLED: "false"
+    networks:
+      - manual-net
+
+  # Topic, offset and consumer group metrics of the local broker, scraped by Prometheus on :9308.
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.12.0
+    container_name: kafka-exporter
+    command:
+      - --kafka.server=host.docker.internal:19092
+      - --web.listen-address=:9308
+    ports:
+      - "9308:9308"
+    networks:
+      - manual-net
+
+  # Scrapes the services on your machine through host.docker.internal (see prometheus-manual.yml).
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus-manual.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - manual-net
+
+  # Same provisioning and dashboards as the full stack. The datasource points to http://prometheus:9090,
+  # which works because both containers share the "manual-net" network.
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/kafka-overview.json
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ../monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - manual-net
+
+networks:
+  manual-net:
+    name: spring-boot-kafka-control-center-service-manual-net
+
+volumes:
+  postgres_data:
+  prometheus_data:
+  grafana_data:

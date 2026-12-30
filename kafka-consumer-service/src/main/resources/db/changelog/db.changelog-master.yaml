@@ -1,0 +1,10 @@
+# Master changelog. The changesets are plain SQL files (Liquibase "formatted SQL") that are executed in this order.
+databaseChangeLog:
+  - include:
+      file: db/changelog/001-create-events-table.sql
+  - include:
+      file: db/changelog/002-add-event-indexes.sql
+  - include:
+      file: db/changelog/003-add-processing-status.sql
+  - include:
+      file: db/changelog/004-create-orders-table.sql

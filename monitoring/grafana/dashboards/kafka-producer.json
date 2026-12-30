@@ -1,0 +1,2242 @@
+{
+    "uid":  "kafka-producer",
+    "title":  "Kafka Producer Monitoring",
+    "description":  "kafka-producer-service: custom publish metrics, Kafka client producer metrics and the order endpoint.",
+    "tags":  [
+                 "kafka",
+                 "producer"
+             ],
+    "schemaVersion":  39,
+    "version":  3,
+    "editable":  true,
+    "graphTooltip":  1,
+    "refresh":  "10s",
+    "time":  {
+                 "from":  "now-30m",
+                 "to":  "now"
+             },
+    "timezone":  "browser",
+    "templating":  {
+                       "list":  [
+                                    {
+                                        "name":  "topic",
+                                        "label":  "Topic",
+                                        "type":  "query",
+                                        "datasource":  {
+                                                           "type":  "prometheus",
+                                                           "uid":  "prometheus"
+                                                       },
+                                        "query":  {
+                                                      "query":  "label_values(demo_events_published_total, topic)",
+                                                      "refId":  "var"
+                                                  },
+                                        "definition":  "label_values(demo_events_published_total, topic)",
+                                        "refresh":  2,
+                                        "includeAll":  true,
+                                        "multi":  true,
+                                        "allValue":  ".*",
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  "All",
+                                                        "value":  "$__all"
+                                                    },
+                                        "sort":  1,
+                                        "hide":  0
+                                    },
+                                    {
+                                        "name":  "endpoint",
+                                        "label":  "Publish endpoint",
+                                        "type":  "query",
+                                        "datasource":  {
+                                                           "type":  "prometheus",
+                                                           "uid":  "prometheus"
+                                                       },
+                                        "query":  {
+                                                      "query":  "label_values(http_server_requests_seconds_count{job=\"kafka-producer-service\",uri=~\"/api/kafka/messages.*|/api/orders\"}, uri)",
+                                                      "refId":  "var"
+                                                  },
+                                        "definition":  "label_values(http_server_requests_seconds_count{job=\"kafka-producer-service\",uri=~\"/api/kafka/messages.*|/api/orders\"}, uri)",
+                                        "refresh":  2,
+                                        "includeAll":  true,
+                                        "multi":  true,
+                                        "allValue":  "/api/kafka/messages.*|/api/orders",
+                                        "current":  {
+                                                        "selected":  true,
+                                                        "text":  "All",
+                                                        "value":  "$__all"
+                                                    },
+                                        "sort":  1,
+                                        "hide":  0
+                                    }
+                                ]
+                   },
+    "annotations":  {
+                        "list":  [
+                                     {
+                                         "name":  "Service restarts",
+                                         "datasource":  {
+                                                            "type":  "prometheus",
+                                                            "uid":  "prometheus"
+                                                        },
+                                         "enable":  true,
+                                         "iconColor":  "orange",
+                                         "expr":  "changes(process_start_time_seconds{job=~\"kafka-(producer|consumer)-service\"}[$__interval]) \u003e 0",
+                                         "titleFormat":  "Restart",
+                                         "textFormat":  "{{job}} restarted",
+                                         "step":  "30s"
+                                     }
+                                 ]
+                    },
+    "panels":  [
+                   {
+                       "id":  1,
+                       "type":  "text",
+                       "title":  "About this dashboard",
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  0,
+                                       "w":  24,
+                                       "h":  3
+                                   },
+                       "options":  {
+                                       "mode":  "markdown",
+                                       "content":  "**Filters.** *Topic* filters all publish counters and charts, including topics that only appear in failures (for example an unknown topic). *Publish endpoint* filters the HTTP panels (/api/kafka/messages, /api/kafka/messages/bulk, /api/orders). The *Kafka dashboards* menu switches dashboards and keeps your selection. Orange markers show service restarts.\n\n**Sources.** demo_events_published_* and demo_events_publish_duration_* are custom Micrometer metrics of KafkaProducerService. kafka_producer_* are Kafka client metrics. http_server_requests_* come from Spring Boot Actuator. Partition rates come from kafka-exporter.\n\n**What counts as a publishing error.** *Publishing errors* are failures on the producer side: Kafka rejected or could not be reached (unknown topic, broker down, timeout). A message that is published fine but fails later in the consumer is **not** a publishing error; it appears under *Failed in consumer*. Requests refused before publishing (validation) appear under *Rejected requests*."
+                                   }
+                   },
+                   {
+                       "id":  2,
+                       "type":  "row",
+                       "title":  "Publishing",
+                       "collapsed":  false,
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  3,
+                                       "w":  24,
+                                       "h":  1
+                                   },
+                       "panels":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  3,
+                       "type":  "stat",
+                       "title":  "Successful publishes",
+                       "description":  "Records acknowledged by the broker since the service started.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  4,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(demo_events_published_total{result=\"success\",topic=~\"$topic\"}) or vector(0)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  4,
+                       "type":  "stat",
+                       "title":  "Publishing errors",
+                       "description":  "Producer-side failures: Kafka rejected the record or could not be reached (for example an unknown topic, broker down or timeout). Failures that happen later in the consumer are shown under \"Failed in consumer\".",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  6,
+                                       "y":  4,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(demo_events_published_total{result=\"failure\",topic=~\"$topic\"}) or vector(0)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  5,
+                       "type":  "stat",
+                       "title":  "Publish rate",
+                       "description":  "Records published per second (last minute).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  4,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(rate(demo_events_published_total{result=\"success\",topic=~\"$topic\"}[$__rate_interval]))",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "ops",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "decimals":  2
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  6,
+                       "type":  "stat",
+                       "title":  "Average publish latency",
+                       "description":  "Mean time from send() to broker acknowledgement (last 5 minutes).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  18,
+                                       "y":  4,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(rate(demo_events_publish_duration_seconds_sum{result=\"success\",topic=~\"$topic\"}[5m])) / sum(rate(demo_events_publish_duration_seconds_count{result=\"success\",topic=~\"$topic\"}[5m]))",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ],
+                                                            "decimals":  3
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  7,
+                       "type":  "timeseries",
+                       "title":  "Message publishing rate",
+                       "description":  "Published records per second by result and topic.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  12,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (result, topic) (rate(demo_events_published_total{topic=~\"$topic\"}[$__rate_interval]))",
+                                           "legendFormat":  "{{result}} / {{topic}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "ops",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  8,
+                       "type":  "timeseries",
+                       "title":  "Publishing errors per second",
+                       "description":  "Failed publish attempts per second.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  12,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(rate(demo_events_published_total{result=\"failure\",topic=~\"$topic\"}[$__rate_interval])) or vector(0)",
+                                           "legendFormat":  "errors",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "ops",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  9,
+                       "type":  "timeseries",
+                       "title":  "Publish latency",
+                       "description":  "Average and maximum publish latency (success).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  20,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(rate(demo_events_publish_duration_seconds_sum{result=\"success\",topic=~\"$topic\"}[$__rate_interval])) / sum(rate(demo_events_publish_duration_seconds_count{result=\"success\",topic=~\"$topic\"}[$__rate_interval]))",
+                                           "legendFormat":  "average",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max(demo_events_publish_duration_seconds_max{result=\"success\",topic=~\"$topic\"})",
+                                           "legendFormat":  "max",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  10,
+                       "type":  "timeseries",
+                       "title":  "Order API requests",
+                       "description":  "POST /api/orders per second by HTTP status.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  20,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (status) (rate(http_server_requests_seconds_count{job=\"kafka-producer-service\",uri=\"/api/orders\"}[1m]))",
+                                           "legendFormat":  "HTTP {{status}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "reqps",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  11,
+                       "type":  "row",
+                       "title":  "Kafka client producer metrics",
+                       "collapsed":  false,
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  61,
+                                       "w":  24,
+                                       "h":  1
+                                   },
+                       "panels":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  12,
+                       "type":  "timeseries",
+                       "title":  "Producer request rate",
+                       "description":  "Requests per second sent to the broker by the Kafka client (kafka.producer.request.rate).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  62,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(kafka_producer_request_rate{job=\"kafka-producer-service\"})",
+                                           "legendFormat":  "requests/s",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "reqps",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  13,
+                       "type":  "timeseries",
+                       "title":  "Record send rate",
+                       "description":  "Records per second sent by the Kafka client (kafka.producer.record.send.rate).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  62,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(kafka_producer_record_send_rate{job=\"kafka-producer-service\"})",
+                                           "legendFormat":  "records/s",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "ops",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  14,
+                       "type":  "timeseries",
+                       "title":  "Client request latency",
+                       "description":  "Average and maximum request latency measured by the Kafka client.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  70,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max(kafka_producer_request_latency_avg{job=\"kafka-producer-service\"})",
+                                           "legendFormat":  "avg",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max(kafka_producer_request_latency_max{job=\"kafka-producer-service\"})",
+                                           "legendFormat":  "max",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "ms",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  15,
+                       "type":  "timeseries",
+                       "title":  "Client record errors",
+                       "description":  "Total records that failed in the Kafka client (kafka.producer.record.error.total).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  70,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(kafka_producer_record_error_total{job=\"kafka-producer-service\"})",
+                                           "legendFormat":  "record errors",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(kafka_producer_record_retry_total{job=\"kafka-producer-service\"})",
+                                           "legendFormat":  "record retries",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  16,
+                       "type":  "timeseries",
+                       "title":  "Outgoing bytes per second",
+                       "description":  "Bytes per second written to the network by the producer client.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  78,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(kafka_producer_outgoing_byte_rate{job=\"kafka-producer-service\"})",
+                                           "legendFormat":  "bytes/s",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "Bps",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  17,
+                       "type":  "timeseries",
+                       "title":  "Average batch size",
+                       "description":  "Average batch size per partition in bytes (batch.size / linger.ms tuning).",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  78,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max(kafka_producer_batch_size_avg{job=\"kafka-producer-service\"})",
+                                           "legendFormat":  "bytes",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "bytes",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  20,
+                       "type":  "stat",
+                       "title":  "Publish success rate",
+                       "description":  "Share of publish attempts acknowledged by Kafka since the service started.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  8,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "(100 * sum(demo_events_published_total{result=\"success\",topic=~\"$topic\"}) / sum(demo_events_published_total{topic=~\"$topic\"})) or vector(100)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percent",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "orange",
+                                                                                                 "value":  90
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  99
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  21,
+                       "type":  "stat",
+                       "title":  "Rejected requests (4xx)",
+                       "description":  "Requests refused before publishing, for example validation errors such as a blank event type or an invalid topic name.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  6,
+                                       "y":  8,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(http_server_requests_seconds_count{job=\"kafka-producer-service\",uri=~\"$endpoint\",status=~\"4..\"}) or vector(0)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "orange",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  22,
+                       "type":  "stat",
+                       "title":  "Server errors (5xx)",
+                       "description":  "Publish API calls that failed on the server, for example 503 when Kafka cannot take the record.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  8,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(http_server_requests_seconds_count{job=\"kafka-producer-service\",uri=~\"$endpoint\",status=~\"5..\"}) or vector(0)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  23,
+                       "type":  "stat",
+                       "title":  "Failed in consumer",
+                       "description":  "Messages that were published successfully but ended in the dead-letter topic because the consumer could not process them. This is NOT counted as a publishing error.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  18,
+                                       "y":  8,
+                                       "w":  6,
+                                       "h":  4
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(demo_events_dlt_routed_total) or vector(0)",
+                                           "legendFormat":  "",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             },
+                                                                                             {
+                                                                                                 "color":  "red",
+                                                                                                 "value":  1
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "mappings":  [
+
+                                                                         ]
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "colorMode":  "value",
+                                       "graphMode":  "none",
+                                       "textMode":  "auto",
+                                       "justifyMode":  "auto",
+                                       "orientation":  "auto"
+                                   }
+                   },
+                   {
+                       "id":  24,
+                       "type":  "timeseries",
+                       "title":  "Publish API responses by status",
+                       "description":  "Requests per second to the publish endpoints (/api/kafka/messages and /api/orders) by HTTP status: 200/201/202 success, 400 rejected, 503 Kafka failure.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  28,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (status) (rate(http_server_requests_seconds_count{job=\"kafka-producer-service\",uri=~\"$endpoint\"}[$__rate_interval]))",
+                                           "legendFormat":  "HTTP {{status}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "reqps",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  25,
+                       "type":  "timeseries",
+                       "title":  "Failed publishes by topic",
+                       "description":  "Cumulative publishing errors per topic since the service started.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  28,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (topic) (demo_events_published_total{result=\"failure\",topic=~\"$topic\"})",
+                                           "legendFormat":  "{{topic}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  150,
+                       "type":  "row",
+                       "title":  "Logs and JVM (producer)",
+                       "collapsed":  false,
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  86,
+                                       "w":  24,
+                                       "h":  1
+                                   },
+                       "panels":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  151,
+                       "type":  "timeseries",
+                       "title":  "Warnings and errors in the log",
+                       "description":  "Log lines per second at WARN and ERROR level.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  87,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (level) (rate(logback_events_total{job=\"kafka-producer-service\",level=~\"warn|error\"}[$__rate_interval]))",
+                                           "legendFormat":  "{{level}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "ops",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  152,
+                       "type":  "timeseries",
+                       "title":  "Heap usage",
+                       "description":  "Used heap as a share of the maximum heap.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  87,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(jvm_memory_used_bytes{job=\"kafka-producer-service\",area=\"heap\"}) / sum(jvm_memory_max_bytes{job=\"kafka-producer-service\",area=\"heap\"} \u003e 0)",
+                                           "legendFormat":  "heap used",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "percentunit",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  140,
+                       "type":  "row",
+                       "title":  "Topic statistics",
+                       "collapsed":  false,
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  36,
+                                       "w":  24,
+                                       "h":  1
+                                   },
+                       "panels":  [
+
+                                  ]
+                   },
+                   {
+                       "id":  141,
+                       "type":  "table",
+                       "title":  "Publish statistics by topic",
+                       "description":  "Totals per topic since the service started, plus the average latency over the selected time range.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  37,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (topic) (demo_events_published_total{result=\"success\",topic=~\"$topic\"})",
+                                           "legendFormat":  "A",
+                                           "refId":  "A",
+                                           "range":  false,
+                                           "instant":  true,
+                                           "format":  "table"
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (topic) (demo_events_published_total{result=\"failure\",topic=~\"$topic\"})",
+                                           "legendFormat":  "A",
+                                           "refId":  "B",
+                                           "range":  false,
+                                           "instant":  true,
+                                           "format":  "table"
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (topic) (increase(demo_events_publish_duration_seconds_sum{result=\"success\",topic=~\"$topic\"}[$__range])) / sum by (topic) (increase(demo_events_publish_duration_seconds_count{result=\"success\",topic=~\"$topic\"}[$__range]))",
+                                           "legendFormat":  "A",
+                                           "refId":  "C",
+                                           "range":  false,
+                                           "instant":  true,
+                                           "format":  "table"
+                                       }
+                                   ],
+                       "transformations":  [
+                                               {
+                                                   "id":  "merge",
+                                                   "options":  {
+
+                                                               }
+                                               },
+                                               {
+                                                   "id":  "organize",
+                                                   "options":  {
+                                                                   "excludeByName":  {
+                                                                                         "Time":  true,
+                                                                                         "instance":  true,
+                                                                                         "job":  true,
+                                                                                         "__name__":  true,
+                                                                                         "application":  true
+                                                                                     },
+                                                                   "renameByName":  {
+                                                                                        "Value #A":  "Published",
+                                                                                        "Value #B":  "Failed",
+                                                                                        "Value #C":  "Avg latency (range)",
+                                                                                        "topic":  "Topic"
+                                                                                    },
+                                                                   "indexByName":  {
+                                                                                       "Topic":  0,
+                                                                                       "Published":  1,
+                                                                                       "Failed":  2,
+                                                                                       "Avg latency (range)":  3
+                                                                                   }
+                                                               }
+                                               }
+                                           ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "custom":  {
+                                                                           "align":  "auto",
+                                                                           "cellOptions":  {
+                                                                                               "type":  "auto"
+                                                                                           },
+                                                                           "filterable":  true
+                                                                       }
+                                                        },
+                                           "overrides":  [
+                                                             {
+                                                                 "matcher":  {
+                                                                                 "id":  "byName",
+                                                                                 "options":  "Failed"
+                                                                             },
+                                                                 "properties":  [
+                                                                                    {
+                                                                                        "id":  "custom.cellOptions",
+                                                                                        "value":  {
+                                                                                                      "type":  "color-background"
+                                                                                                  }
+                                                                                    },
+                                                                                    {
+                                                                                        "id":  "thresholds",
+                                                                                        "value":  {
+                                                                                                      "mode":  "absolute",
+                                                                                                      "steps":  [
+                                                                                                                    {
+                                                                                                                        "color":  "green",
+                                                                                                                        "value":  null
+                                                                                                                    },
+                                                                                                                    {
+                                                                                                                        "color":  "red",
+                                                                                                                        "value":  1
+                                                                                                                    }
+                                                                                                                ]
+                                                                                                  }
+                                                                                    }
+                                                                                ]
+                                                             }
+                                                         ]
+                                       },
+                       "options":  {
+                                       "showHeader":  true,
+                                       "footer":  {
+                                                      "show":  false,
+                                                      "reducer":  [
+                                                                      "sum"
+                                                                  ],
+                                                      "fields":  ""
+                                                  },
+                                       "cellHeight":  "sm"
+                                   }
+                   },
+                   {
+                       "id":  142,
+                       "type":  "timeseries",
+                       "title":  "Publish latency by topic",
+                       "description":  "Average time until the broker acknowledged a record, per topic.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  37,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (topic) (rate(demo_events_publish_duration_seconds_sum{result=\"success\",topic=~\"$topic\"}[$__rate_interval])) / sum by (topic) (rate(demo_events_publish_duration_seconds_count{result=\"success\",topic=~\"$topic\"}[$__rate_interval]))",
+                                           "legendFormat":  "{{topic}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  143,
+                       "type":  "bargauge",
+                       "title":  "Published by topic",
+                       "description":  "Successful publishes per topic since the service started.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  45,
+                                       "w":  8,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (topic) (demo_events_published_total{result=\"success\",topic=~\"$topic\"})",
+                                           "legendFormat":  "{{topic}}",
+                                           "refId":  "A",
+                                           "range":  false,
+                                           "instant":  true
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "short",
+                                                            "min":  0,
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           }
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "reduceOptions":  {
+                                                             "calcs":  [
+                                                                           "lastNotNull"
+                                                                       ],
+                                                             "fields":  "",
+                                                             "values":  false
+                                                         },
+                                       "orientation":  "horizontal",
+                                       "displayMode":  "gradient",
+                                       "showUnfilled":  true,
+                                       "valueMode":  "color"
+                                   }
+                   },
+                   {
+                       "id":  144,
+                       "type":  "timeseries",
+                       "title":  "Messages written per partition",
+                       "description":  "Messages per second reaching each partition of the selected topics (stacked). Shows whether keys are spread evenly.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  8,
+                                       "y":  45,
+                                       "w":  16,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (topic, partition) (rate(kafka_topic_partition_current_offset{topic=~\"$topic\",topic!~\"__.*\"}[$__rate_interval]))",
+                                           "legendFormat":  "{{topic}}-{{partition}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "ops",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "normal",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  145,
+                       "type":  "timeseries",
+                       "title":  "Publish API latency",
+                       "description":  "Average and maximum HTTP response time of the selected publish endpoints.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  0,
+                                       "y":  53,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum(rate(http_server_requests_seconds_sum{job=\"kafka-producer-service\",uri=~\"$endpoint\"}[$__rate_interval])) / sum(rate(http_server_requests_seconds_count{job=\"kafka-producer-service\",uri=~\"$endpoint\"}[$__rate_interval]))",
+                                           "legendFormat":  "average",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       },
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "max(http_server_requests_seconds_max{job=\"kafka-producer-service\",uri=~\"$endpoint\"})",
+                                           "legendFormat":  "max",
+                                           "refId":  "B",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "s",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   },
+                   {
+                       "id":  146,
+                       "type":  "timeseries",
+                       "title":  "Requests by endpoint and status",
+                       "description":  "Requests per second per selected endpoint and HTTP status.",
+                       "datasource":  {
+                                          "type":  "prometheus",
+                                          "uid":  "prometheus"
+                                      },
+                       "gridPos":  {
+                                       "x":  12,
+                                       "y":  53,
+                                       "w":  12,
+                                       "h":  8
+                                   },
+                       "targets":  [
+                                       {
+                                           "datasource":  {
+                                                              "type":  "prometheus",
+                                                              "uid":  "prometheus"
+                                                          },
+                                           "expr":  "sum by (uri, status) (rate(http_server_requests_seconds_count{job=\"kafka-producer-service\",uri=~\"$endpoint\"}[$__rate_interval]))",
+                                           "legendFormat":  "{{uri}} {{status}}",
+                                           "refId":  "A",
+                                           "range":  true,
+                                           "instant":  false
+                                       }
+                                   ],
+                       "fieldConfig":  {
+                                           "defaults":  {
+                                                            "unit":  "reqps",
+                                                            "custom":  {
+                                                                           "drawStyle":  "line",
+                                                                           "lineWidth":  1,
+                                                                           "fillOpacity":  8,
+                                                                           "showPoints":  "never",
+                                                                           "spanNulls":  true,
+                                                                           "stacking":  {
+                                                                                            "mode":  "none",
+                                                                                            "group":  "A"
+                                                                                        }
+                                                                       },
+                                                            "thresholds":  {
+                                                                               "mode":  "absolute",
+                                                                               "steps":  [
+                                                                                             {
+                                                                                                 "color":  "green",
+                                                                                                 "value":  null
+                                                                                             }
+                                                                                         ]
+                                                                           },
+                                                            "min":  0
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "options":  {
+                                       "legend":  {
+                                                      "displayMode":  "table",
+                                                      "placement":  "bottom",
+                                                      "calcs":  [
+                                                                    "lastNotNull",
+                                                                    "max"
+                                                                ]
+                                                  },
+                                       "tooltip":  {
+                                                       "mode":  "multi",
+                                                       "sort":  "desc"
+                                                   }
+                                   }
+                   }
+               ],
+    "links":  [
+                  {
+                      "type":  "dashboards",
+                      "title":  "Kafka dashboards",
+                      "asDropdown":  true,
+                      "tags":  [
+                                   "kafka"
+                               ],
+                      "includeVars":  true,
+                      "keepTime":  true,
+                      "icon":  "external link"
+                  }
+              ]
+}

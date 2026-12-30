@@ -1,0 +1,9 @@
+target/
+.env
+*.log
+.idea/*
+!.idea/.name
+*.iml
+.vscode/
+.DS_Store
+HELP.md

@@ -1,0 +1,1919 @@
+{
+  "info": {
+    "_postman_id": "1f0d10fc-e105-447f-aada-46906337894b",
+    "name": "spring-boot-kafka-control-center-service",
+    "description": "Requests for the producer service (8081), the consumer service (8082) and the monitoring stack. Run 'Create topic' requests first (folder 2), then 'Create order' (folder 1), then the consumer requests (folder 5). Variables are defined on the collection.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "producerUrl",
+      "value": "http://localhost:8081"
+    },
+    {
+      "key": "consumerUrl",
+      "value": "http://localhost:8082"
+    },
+    {
+      "key": "kafkaExporterUrl",
+      "value": "http://localhost:9308"
+    },
+    {
+      "key": "prometheusUrl",
+      "value": "http://localhost:9090"
+    },
+    {
+      "key": "grafanaUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "adminUser",
+      "value": "kafka-admin"
+    },
+    {
+      "key": "adminPassword",
+      "value": "admin"
+    },
+    {
+      "key": "topic",
+      "value": "demo_events"
+    },
+    {
+      "key": "groupId",
+      "value": "demo-events-consumer-group"
+    },
+    {
+      "key": "eventId",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Producer - Orders",
+      "description": "Public order endpoint. No authentication.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "Create order (publishes ORDER_CREATED)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Correlation-Id",
+                "value": "postman-{{$timestamp}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/orders",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Validates the order, creates orderId and eventId and publishes the event to demo_events. The customerId is the Kafka message key.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"CUST-1001\",\n  \"productId\": \"PROD-101\",\n  \"quantity\": 2,\n  \"amount\": 2500.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('eventId', json.publishResult.eventId);",
+                  "pm.collectionVariables.set('orderId', json.orderId);",
+                  "pm.test('Published to Kafka', function () { pm.expect(json.publishResult.status).to.eql('PUBLISHED'); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "X-Correlation-Id",
+                    "value": "postman-{{$timestamp}}"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{producerUrl}}/api/orders",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "orders"
+                  ]
+                },
+                "description": "Validates the order, creates orderId and eventId and publishes the event to demo_events. The customerId is the Kafka message key.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"CUST-1001\",\n  \"productId\": \"PROD-101\",\n  \"quantity\": 2,\n  \"amount\": 2500.0\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"orderId\": \"ORD-64972fd0-0e26-4a7e-a49f-d685dc843f74\",\n  \"publishResult\": {\n    \"eventId\": \"6343651d-4e65-45c8-b2f0-6e0ba342c3c0\",\n    \"correlationId\": \"demo-corr-1\",\n    \"eventType\": \"ORDER_CREATED\",\n    \"topic\": \"demo_events\",\n    \"key\": \"CUST-1001\",\n    \"partition\": 2,\n    \"offset\": 0,\n    \"publishedAt\": \"2026-12-29T16:20:28.777Z\",\n    \"mode\": \"SYNC\",\n    \"status\": \"PUBLISHED\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create order - invalid request (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/orders",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Shows the validation error format (RFC 7807).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"\",\n  \"productId\": \"P\",\n  \"quantity\": 0,\n  \"amount\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "400 Bad Request",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{producerUrl}}/api/orders",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "orders"
+                  ]
+                },
+                "description": "Shows the validation error format (RFC 7807).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"customerId\": \"\",\n  \"productId\": \"P\",\n  \"quantity\": 0,\n  \"amount\": -1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"type\": \"about:blank\",\n  \"title\": \"Validation failed\",\n  \"status\": 400,\n  \"detail\": \"Request validation failed\",\n  \"instance\": \"/api/orders\",\n  \"timestamp\": \"2026-12-29T16:32:59.985887480Z\",\n  \"correlationId\": \"61892bf3-1a06-4534-8956-00cff398ba4f\",\n  \"errors\": [\n    \"amount: must be greater than or equal to 0.01\",\n    \"customerId: must contain only letters, digits, '.', '_' or '-'\",\n    \"customerId: must not be blank\",\n    \"quantity: must be greater than or equal to 1\"\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create order - transient failure (FLAKY)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/orders",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Product ids starting with FLAKY fail the first attempts in the consumer and recover through the retry topic.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"CUST-3\",\n  \"productId\": \"FLAKY-1\",\n  \"quantity\": 1,\n  \"amount\": 5.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create order - permanent failure (FAIL)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/orders",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "Product ids starting with FAIL always fail in the consumer: retry topic, then dead-letter topic.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": \"CUST-4\",\n  \"productId\": \"FAIL-1\",\n  \"quantity\": 1,\n  \"amount\": 5.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Producer - Kafka Topics (admin)",
+      "description": "Topic management with the Kafka AdminClient. HTTP Basic: {{adminUser}} / {{adminPassword}}.",
+      "auth": {
+        "type": "basic",
+        "basic": [
+          {
+            "key": "username",
+            "value": "{{adminUser}}",
+            "type": "string"
+          },
+          {
+            "key": "password",
+            "value": "{{adminPassword}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Create topic demo_events",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics"
+              ]
+            },
+            "description": "Creates a topic with 3 partitions. 409 when it already exists.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"topicName\": \"demo_events\",\n  \"partitions\": 3,\n  \"replicationFactor\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created or already exists', function () { pm.expect([201, 409]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "201 Created",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/topics",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "topics"
+                  ]
+                },
+                "description": "Creates a topic with 3 partitions. 409 when it already exists.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"topicName\": \"demo_events\",\n  \"partitions\": 3,\n  \"replicationFactor\": 1\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"name\": \"demo_events\",\n  \"internal\": false,\n  \"topicId\": \"FjYM87nnS42BumpMTlJf5Q\",\n  \"partitionCount\": 3,\n  \"replicationFactor\": 1,\n  \"configs\": {\n    \"retention.ms\": \"604800000\",\n    \"cleanup.policy\": \"delete\"\n  },\n  \"partitions\": [\n    {\n      \"partition\": 0,\n      \"leader\": 1,\n      \"replicas\": [\n        1\n      ],\n      \"inSyncReplicas\": [\n        1\n      ],\n      \"beginningOffset\": 0,\n      \"endOffset\": 0,\n      \"messageCount\": 0\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create topic demo_events_retry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics"
+              ]
+            },
+            "description": "Retry topic of the consumer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"topicName\": \"demo_events_retry\",\n  \"partitions\": 3,\n  \"replicationFactor\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created or already exists', function () { pm.expect([201, 409]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create topic demo_events_dlt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics"
+              ]
+            },
+            "description": "Dead-letter topic of the consumer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"topicName\": \"demo_events_dlt\",\n  \"partitions\": 3,\n  \"replicationFactor\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created or already exists', function () { pm.expect([201, 409]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create topic with custom retention",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics"
+              ]
+            },
+            "description": "Topic level configs are passed in 'configs'.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"topicName\": \"demo_short_retention\",\n  \"partitions\": 1,\n  \"replicationFactor\": 1,\n  \"configs\": {\n    \"retention.ms\": \"86400000\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List topics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics"
+              ]
+            },
+            "description": "All topics including internal ones."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/topics",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "topics"
+                  ]
+                },
+                "description": "All topics including internal ones."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"name\": \"__consumer_offsets\",\n    \"internal\": true\n  },\n  {\n    \"name\": \"demo_events\",\n    \"internal\": false\n  },\n  {\n    \"name\": \"demo_events_dlt\",\n    \"internal\": false\n  },\n  {\n    \"name\": \"demo_events_retry\",\n    \"internal\": false\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Get topic details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics/{{topic}}",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics",
+                "{{topic}}"
+              ]
+            },
+            "description": "Configs, partitions, leader, replicas, ISR and offsets."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get topic partitions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics/{{topic}}/partitions",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics",
+                "{{topic}}",
+                "partitions"
+              ]
+            },
+            "description": "Partition leaders, replicas and begin/end offsets."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/topics/{{topic}}/partitions",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "topics",
+                    "{{topic}}",
+                    "partitions"
+                  ]
+                },
+                "description": "Partition leaders, replicas and begin/end offsets."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"partition\": 0,\n    \"leader\": 1,\n    \"replicas\": [\n      1\n    ],\n    \"inSyncReplicas\": [\n      1\n    ],\n    \"beginningOffset\": 0,\n    \"endOffset\": 5,\n    \"messageCount\": 5\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Delete topic (disabled by default)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics/demo_short_retention",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics",
+                "demo_short_retention"
+              ]
+            },
+            "description": "Returns 403 unless KAFKA_ADMIN_DELETE_ENABLED=true."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 when disabled, 204 when enabled', function () { pm.expect([403, 204]).to.include(pm.response.code); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "403 Forbidden",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/topics/demo_short_retention",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "topics",
+                    "demo_short_retention"
+                  ]
+                },
+                "description": "Returns 403 unless KAFKA_ADMIN_DELETE_ENABLED=true."
+              },
+              "status": "Forbidden",
+              "code": 403,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"type\": \"about:blank\",\n  \"title\": \"Operation disabled\",\n  \"status\": 403,\n  \"detail\": \"Topic deletion is disabled. Set KAFKA_ADMIN_DELETE_ENABLED=true (app.kafka.admin.delete-enabled) to enable it.\",\n  \"instance\": \"/api/kafka/topics/demo_short_retention\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Producer - Kafka Messages (admin)",
+      "description": "Publish and inspect messages. HTTP Basic: {{adminUser}} / {{adminPassword}}.",
+      "auth": {
+        "type": "basic",
+        "basic": [
+          {
+            "key": "username",
+            "value": "{{adminUser}}",
+            "type": "string"
+          },
+          {
+            "key": "password",
+            "value": "{{adminPassword}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Publish message (SYNC)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/messages",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "messages"
+              ]
+            },
+            "description": "Waits for the broker acknowledgement and returns partition and offset (HTTP 200).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"user-1\",\n  \"eventType\": \"USER_REGISTERED\",\n  \"payload\": {\n    \"user\": \"alice\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/messages",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "messages"
+                  ]
+                },
+                "description": "Waits for the broker acknowledgement and returns partition and offset (HTTP 200).",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"key\": \"user-1\",\n  \"eventType\": \"USER_REGISTERED\",\n  \"payload\": {\n    \"user\": \"alice\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"eventId\": \"7316e37a-2f56-4bf4-a4cc-882e88957a40\",\n  \"correlationId\": \"caa86f37-900f-4edc-82dd-08f8708bf7b5\",\n  \"eventType\": \"USER_REGISTERED\",\n  \"topic\": \"demo_events\",\n  \"key\": \"user-1\",\n  \"partition\": 1,\n  \"offset\": 10,\n  \"publishedAt\": \"2026-12-29T16:33:00.368Z\",\n  \"mode\": \"SYNC\",\n  \"status\": \"PUBLISHED\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Publish message (ASYNC)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/messages",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "messages"
+              ]
+            },
+            "description": "Returns HTTP 202 immediately; the outcome is logged by the producer.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"key\": \"user-1\",\n  \"eventType\": \"PING\",\n  \"payload\": {\n    \"n\": 1\n  },\n  \"mode\": \"ASYNC\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 202', function () { pm.response.to.have.status(202); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "202 Accepted",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/messages",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "messages"
+                  ]
+                },
+                "description": "Returns HTTP 202 immediately; the outcome is logged by the producer.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"key\": \"user-1\",\n  \"eventType\": \"PING\",\n  \"payload\": {\n    \"n\": 1\n  },\n  \"mode\": \"ASYNC\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Accepted",
+              "code": 202,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"eventId\": \"dfc5ce65-daa3-48ae-b78d-b2b08c7d29bf\",\n  \"correlationId\": \"eb843e38-0d0c-48c6-a49f-623af1c9150a\",\n  \"eventType\": \"PING\",\n  \"topic\": \"demo_events\",\n  \"key\": \"user-1\",\n  \"publishedAt\": \"2026-12-29T16:33:00.674071713Z\",\n  \"mode\": \"ASYNC\",\n  \"status\": \"ACCEPTED\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Publish messages in bulk",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/messages/bulk",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "messages",
+                "bulk"
+              ]
+            },
+            "description": "Up to 500 messages. The response shows the partition distribution.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"messages\": [\n    {\n      \"key\": \"A\",\n      \"eventType\": \"USER_REGISTERED\",\n      \"payload\": {\n        \"user\": \"alice\"\n      }\n    },\n    {\n      \"key\": \"B\",\n      \"eventType\": \"USER_REGISTERED\",\n      \"payload\": {\n        \"user\": \"bob\"\n      }\n    },\n    {\n      \"key\": \"C\",\n      \"eventType\": \"USER_REGISTERED\",\n      \"payload\": {\n        \"user\": \"carol\"\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/messages/bulk",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "messages",
+                    "bulk"
+                  ]
+                },
+                "description": "Up to 500 messages. The response shows the partition distribution.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"messages\": [\n    {\n      \"key\": \"A\",\n      \"eventType\": \"USER_REGISTERED\",\n      \"payload\": {\n        \"user\": \"alice\"\n      }\n    },\n    {\n      \"key\": \"B\",\n      \"eventType\": \"USER_REGISTERED\",\n      \"payload\": {\n        \"user\": \"bob\"\n      }\n    },\n    {\n      \"key\": \"C\",\n      \"eventType\": \"USER_REGISTERED\",\n      \"payload\": {\n        \"user\": \"carol\"\n      }\n    }\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"total\": 3,\n  \"succeeded\": 3,\n  \"failed\": 0,\n  \"partitionDistribution\": {\n    \"0\": 1,\n    \"1\": 2\n  },\n  \"results\": [\n    \"... one PublishEventResponse per message ...\"\n  ],\n  \"errors\": []\n}"
+            }
+          ]
+        },
+        {
+          "name": "Inspect latest messages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics/{{topic}}/messages?limit=5",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics",
+                "{{topic}}",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            },
+            "description": "Diagnostic reader without consumer group; commits no offsets. Returns the latest messages."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inspect messages of one partition from an offset",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/topics/{{topic}}/messages?partition=0&offset=0&limit=10",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "topics",
+                "{{topic}}",
+                "messages"
+              ],
+              "query": [
+                {
+                  "key": "partition",
+                  "value": "0"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "partition and offset parameters; offset requires partition."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/topics/{{topic}}/messages?partition=0&offset=0&limit=10",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "topics",
+                    "{{topic}}",
+                    "messages"
+                  ],
+                  "query": [
+                    {
+                      "key": "partition",
+                      "value": "0"
+                    },
+                    {
+                      "key": "offset",
+                      "value": "0"
+                    },
+                    {
+                      "key": "limit",
+                      "value": "10"
+                    }
+                  ]
+                },
+                "description": "partition and offset parameters; offset requires partition."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"topic\": \"demo_events\",\n  \"requestedLimit\": 1,\n  \"returned\": 1,\n  \"note\": \"Read with a group-less diagnostic consumer; no offsets were committed. Only records within the topic retention window can be read.\",\n  \"messages\": [\n    {\n      \"topic\": \"demo_events\",\n      \"partition\": 2,\n      \"offset\": 11,\n      \"timestamp\": \"2026-12-29T16:33:00.671Z\",\n      \"key\": \"K1\",\n      \"value\": \"{\\\"eventId\\\":\\\"...\\\",\\\"eventType\\\":\\\"PING\\\",\\\"payload\\\":{\\\"n\\\":1}}\",\n      \"headers\": {\n        \"X-Correlation-Id\": \"eb843e38-...\",\n        \"event-type\": \"PING\"\n      }\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Producer - Consumer Groups (admin)",
+      "description": "Consumer group inspection. HTTP Basic: {{adminUser}} / {{adminPassword}}.",
+      "auth": {
+        "type": "basic",
+        "basic": [
+          {
+            "key": "username",
+            "value": "{{adminUser}}",
+            "type": "string"
+          },
+          {
+            "key": "password",
+            "value": "{{adminPassword}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "List consumer groups",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/consumer-groups",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "consumer-groups"
+              ]
+            },
+            "description": "All groups."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/consumer-groups",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "consumer-groups"
+                  ]
+                },
+                "description": "All groups."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "[\n  {\n    \"groupId\": \"demo-events-consumer-group\",\n    \"state\": \"STABLE\",\n    \"type\": \"CLASSIC\"\n  },\n  {\n    \"groupId\": \"demo-events-dlt-group\",\n    \"state\": \"STABLE\",\n    \"type\": \"CLASSIC\"\n  },\n  {\n    \"groupId\": \"demo-events-retry-group\",\n    \"state\": \"STABLE\",\n    \"type\": \"CLASSIC\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Get consumer group",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/consumer-groups/{{groupId}}",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "consumer-groups",
+                "{{groupId}}"
+              ]
+            },
+            "description": "State, coordinator, members and assigned partitions."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/consumer-groups/{{groupId}}",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "consumer-groups",
+                    "{{groupId}}"
+                  ]
+                },
+                "description": "State, coordinator, members and assigned partitions."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"groupId\": \"demo-events-consumer-group\",\n  \"state\": \"STABLE\",\n  \"partitionAssignor\": \"range\",\n  \"coordinator\": \"kafka:19092\",\n  \"members\": [\n    {\n      \"memberId\": \"kafka-consumer-service-0-3b7e7c49-...\",\n      \"clientId\": \"kafka-consumer-service-0\",\n      \"host\": \"/172.20.0.9\",\n      \"assignedPartitions\": [\n        \"demo_events-0\"\n      ]\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get consumer group lag",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/api/kafka/consumer-groups/{{groupId}}/lag",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "api",
+                "kafka",
+                "consumer-groups",
+                "{{groupId}}",
+                "lag"
+              ]
+            },
+            "description": "Committed offset, log end offset and lag per partition."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{producerUrl}}/api/kafka/consumer-groups/{{groupId}}/lag",
+                  "host": [
+                    "{{producerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "kafka",
+                    "consumer-groups",
+                    "{{groupId}}",
+                    "lag"
+                  ]
+                },
+                "description": "Committed offset, log end offset and lag per partition."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"groupId\": \"demo-events-consumer-group\",\n  \"totalLag\": 0,\n  \"partitions\": [\n    {\n      \"topic\": \"demo_events\",\n      \"partition\": 0,\n      \"currentOffset\": 5,\n      \"logEndOffset\": 5,\n      \"lag\": 0\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Consumer - Events",
+      "description": "Events stored in PostgreSQL by the consumer service. No authentication.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "Get all events (paged)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{consumerUrl}}/api/events?page=0&size=5&sort=receivedAt,desc",
+              "host": [
+                "{{consumerUrl}}"
+              ],
+              "path": [
+                "api",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "5"
+                },
+                {
+                  "key": "sort",
+                  "value": "receivedAt,desc"
+                }
+              ]
+            },
+            "description": "page, size (max 100) and sort=field,asc|desc. Default: newest first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{consumerUrl}}/api/events?page=0&size=5&sort=receivedAt,desc",
+                  "host": [
+                    "{{consumerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "0"
+                    },
+                    {
+                      "key": "size",
+                      "value": "5"
+                    },
+                    {
+                      "key": "sort",
+                      "value": "receivedAt,desc"
+                    }
+                  ]
+                },
+                "description": "page, size (max 100) and sort=field,asc|desc. Default: newest first."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"content\": [\n    {\n      \"id\": 1,\n      \"eventId\": \"6343651d-4e65-45c8-b2f0-6e0ba342c3c0\",\n      \"eventType\": \"ORDER_CREATED\",\n      \"eventPayload\": \"{\\\"orderId\\\":\\\"ORD-...\\\",\\\"customerId\\\":\\\"CUST-1001\\\",\\\"productId\\\":\\\"PROD-101\\\",\\\"quantity\\\":2,\\\"amount\\\":2500.00}\",\n      \"correlationId\": \"demo-corr-1\",\n      \"sourceService\": \"kafka-producer-service\",\n      \"kafkaTopic\": \"demo_events\",\n      \"kafkaPartition\": 2,\n      \"kafkaOffset\": 0,\n      \"processingStatus\": \"PROCESSED\",\n      \"receivedAt\": \"2026-12-29T16:20:28.9Z\",\n      \"processedAt\": \"2026-12-29T16:20:29.0Z\",\n      \"createdAt\": \"2026-12-29T16:20:29.0Z\",\n      \"updatedAt\": \"2026-12-29T16:20:29.0Z\"\n    }\n  ],\n  \"page\": 0,\n  \"size\": 5,\n  \"totalElements\": 31,\n  \"totalPages\": 7,\n  \"sort\": \"receivedAt: DESC\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get event by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{consumerUrl}}/api/events/{{eventId}}",
+              "host": [
+                "{{consumerUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "{{eventId}}"
+              ]
+            },
+            "description": "Uses the eventId stored by 'Create order'. 404 when unknown."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get events by status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{consumerUrl}}/api/events/status/PROCESSED?size=10",
+              "host": [
+                "{{consumerUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "status",
+                "PROCESSED"
+              ],
+              "query": [
+                {
+                  "key": "size",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "PROCESSED or FAILED (case insensitive), paginated."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get failed events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{consumerUrl}}/api/events/failed",
+              "host": [
+                "{{consumerUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "failed"
+              ]
+            },
+            "description": "Events that ended in the dead-letter topic."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{consumerUrl}}/api/events/failed",
+                  "host": [
+                    "{{consumerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "failed"
+                  ]
+                },
+                "description": "Events that ended in the dead-letter topic."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"content\": [\n    {\n      \"id\": 11,\n      \"eventId\": \"79c6364c-cf41-4830-a50a-feccdc95aabf\",\n      \"eventType\": \"ORDER_CREATED\",\n      \"kafkaTopic\": \"demo_events\",\n      \"kafkaPartition\": 0,\n      \"kafkaOffset\": 4,\n      \"processingStatus\": \"FAILED\",\n      \"errorMessage\": \"Simulated permanent processing failure for product FAIL-1\"\n    }\n  ],\n  \"page\": 0,\n  \"size\": 20,\n  \"totalElements\": 1,\n  \"totalPages\": 1,\n  \"sort\": \"receivedAt: DESC\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Get consumer statistics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{consumerUrl}}/api/events/consumer-stats",
+              "host": [
+                "{{consumerUrl}}"
+              ],
+              "path": [
+                "api",
+                "events",
+                "consumer-stats"
+              ]
+            },
+            "description": "stored* values come from PostgreSQL, runtime* counters from the running instance."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{consumerUrl}}/api/events/consumer-stats",
+                  "host": [
+                    "{{consumerUrl}}"
+                  ],
+                  "path": [
+                    "api",
+                    "events",
+                    "consumer-stats"
+                  ]
+                },
+                "description": "stored* values come from PostgreSQL, runtime* counters from the running instance."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"storedTotal\": 31,\n  \"storedProcessed\": 30,\n  \"storedFailed\": 1,\n  \"storedByEventType\": {\n    \"ORDER_CREATED\": 26,\n    \"PING\": 1,\n    \"USER_REGISTERED\": 4\n  },\n  \"lastProcessedAt\": \"2026-12-29T16:33:00.687250Z\",\n  \"runtimeConsumed\": 19,\n  \"runtimeProcessed\": 10,\n  \"runtimeDuplicates\": 0,\n  \"runtimeProcessingFailures\": 9,\n  \"runtimeRoutedToRetryTopic\": 2,\n  \"runtimeRoutedToDeadLetterTopic\": 1,\n  \"runtimeDeadLetterRecorded\": 1\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "6. Health and Metrics",
+      "description": "Actuator endpoints used by Docker health checks and Prometheus.",
+      "auth": {
+        "type": "noauth"
+      },
+      "item": [
+        {
+          "name": "Producer health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/actuator/health",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "UP when the service runs."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consumer health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{consumerUrl}}/actuator/health",
+              "host": [
+                "{{consumerUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Includes the database check."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Producer Prometheus metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{producerUrl}}/actuator/prometheus",
+              "host": [
+                "{{producerUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "prometheus"
+              ]
+            },
+            "description": "Text format scraped by Prometheus."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consumer Prometheus metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{consumerUrl}}/actuator/prometheus",
+              "host": [
+                "{{consumerUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "prometheus"
+              ]
+            },
+            "description": "Text format scraped by Prometheus."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Kafka exporter metrics",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{kafkaExporterUrl}}/metrics",
+              "host": [
+                "{{kafkaExporterUrl}}"
+              ],
+              "path": [
+                "metrics"
+              ]
+            },
+            "description": "Topic, offset and consumer group metrics."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Prometheus: list targets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{prometheusUrl}}/api/v1/targets",
+              "host": [
+                "{{prometheusUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "targets"
+              ]
+            },
+            "description": "All scrape targets must be 'up'."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Grafana health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{grafanaUrl}}/api/health",
+              "host": [
+                "{{grafanaUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "Grafana is ready."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

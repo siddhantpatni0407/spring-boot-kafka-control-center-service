@@ -1,0 +1,41 @@
+# Ships the stdout of the producer and consumer containers to Elasticsearch.
+# The services run with SPRING_PROFILES_ACTIVE=json, so every log line is one JSON object.
+
+filebeat.autodiscover:
+  providers:
+    - type: docker
+      hints.enabled: false
+      templates:
+        - condition:
+            or:
+              - equals:
+                  docker.container.name: kafka-producer-service
+              - equals:
+                  docker.container.name: kafka-consumer-service
+          config:
+            - type: container
+              paths:
+                - /var/lib/docker/containers/${data.docker.container.id}/*.log
+
+processors:
+  # Lift the fields of the JSON log line (level, logger_name, correlationId, ...) to the top level.
+  - decode_json_fields:
+      fields: ["message"]
+      target: ""
+      overwrite_keys: true
+      add_error_key: false
+      process_array: false
+  - drop_fields:
+      fields: ["agent", "ecs", "input", "log.offset", "host"]
+      ignore_missing: true
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  index: "kafka-demo-logs-%{+yyyy.MM.dd}"
+
+setup.ilm.enabled: false
+setup.template.enabled: true
+setup.template.name: "kafka-demo-logs"
+setup.template.pattern: "kafka-demo-logs-*"
+
+logging.level: warning

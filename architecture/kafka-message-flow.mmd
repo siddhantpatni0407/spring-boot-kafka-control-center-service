@@ -1,0 +1,73 @@
+sequenceDiagram
+    autonumber
+    actor C as Client / React UI
+    participant P as kafka-producer-service
+    participant K as Kafka demo_events
+    participant L as Consumer listener
+    participant DB as PostgreSQL
+    participant R as demo_events_retry
+    participant D as demo_events_dlt
+    participant M as Prometheus metrics
+
+    rect rgb(232, 241, 255)
+    Note over C,K: Publish
+    C->>P: POST /api/orders (X-Correlation-Id)
+    P->>P: validate, create orderId, eventId, envelope
+    P->>K: send(key=customerId, ORDER_CREATED) acks=all
+    alt broker accepts
+        K-->>P: partition + offset
+        P-->>C: 201 Created (partition, offset)
+        P->>M: published counter
+    else send fails
+        P->>M: publishing error counter
+        P-->>C: 5xx / 503 problem details
+    end
+    end
+
+    rect rgb(234, 247, 238)
+    Note over K,DB: Consume
+    K->>L: poll() -> record
+    L->>L: log "Consumed kafka message", validate event
+    alt new event id
+        L->>DB: BEGIN, INSERT events, INSERT orders, COMMIT
+        L->>K: acknowledge -> commit offset
+    else duplicate event id
+        L->>DB: existsByEventId = true, nothing written
+        L->>K: acknowledge -> commit offset
+    else invalid event
+        L->>D: publish (no retry)
+        L->>K: commit offset of the recovered record
+    else processing error
+        L->>L: retry in place (exponential back off)
+        L->>M: retry attempt metric
+        L->>R: still failing: publish to retry topic
+        R->>L: after retry-topic-delay-ms
+        alt succeeds
+            L->>DB: store event + order
+        else fails again
+            L->>D: publish to dead-letter topic
+        end
+    end
+    end
+
+    rect rgb(255, 240, 240)
+    Note over D,DB: Dead letter
+    D->>L: dead-letter listener
+    L->>DB: INSERT events (status FAILED, error message)
+    L->>M: failed in consumer counter
+    end
+
+    rect rgb(243, 232, 255)
+    Note over C,DB: Operator recovery (Basic auth)
+    C->>L: GET /api/events/failed/summary
+    L-->>C: failures grouped by error and topic
+    C->>L: POST /api/events/{id}/replay or /failed/replay
+    L->>DB: load FAILED event (same eventId)
+    L->>L: reprocess through EventProcessingService
+    alt now succeeds
+        L->>DB: update event to PROCESSED, INSERT order
+    else fails again
+        L->>DB: keep FAILED row, update error message
+    end
+    L-->>C: replay result
+    end

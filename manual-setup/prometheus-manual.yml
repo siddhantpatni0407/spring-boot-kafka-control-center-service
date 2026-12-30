@@ -1,0 +1,37 @@
+# Prometheus configuration for the MANUAL setup.
+# Prometheus runs in Docker, the two services and Kafka run on your machine, so their targets use
+# host.docker.internal (your machine as seen from the container). kafka-exporter is a container.
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+  external_labels:
+    environment: manual-setup
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Spring Boot Actuator + Micrometer of the services started with "java -jar" on your machine
+  - job_name: kafka-producer-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8081"]
+
+  - job_name: kafka-consumer-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:8082"]
+
+  # Topic, offset and consumer group metrics (container started by docker-compose.manual.yml)
+  - job_name: kafka-exporter
+    static_configs:
+      - targets: ["kafka-exporter:9308"]
+
+  # OPTIONAL broker metrics. Only "up" when Kafka was started with the JMX exporter java agent on port 7071
+  # (see README, "Optional: broker metrics"). Without the agent this target is shown as DOWN; that is harmless.
+  - job_name: kafka-broker-jmx
+    static_configs:
+      - targets: ["host.docker.internal:7071"]
+        labels:
+          service: kafka-broker

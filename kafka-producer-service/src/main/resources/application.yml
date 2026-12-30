@@ -1,0 +1,112 @@
+spring:
+  application:
+    name: kafka-producer-service
+  threads:
+    virtual:
+      enabled: true
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  kafka:
+    # Where the client first connects. Inside Docker this is the INTERNAL listener (kafka:19092),
+    # on the host it is the EXTERNAL listener (localhost:9092).
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    client-id: ${spring.application.name}
+    admin:
+      fail-fast: false                    # start even when the broker is down; admin APIs return 502 until it is up
+      properties:
+        request.timeout.ms: 10000
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      acks: all                           # leader waits for all in-sync replicas: strongest durability
+      compression-type: gzip              # compress batches on the wire and on disk
+      batch-size: 32KB                    # max bytes collected per partition batch
+      buffer-memory: 32MB                 # total memory for records waiting to be sent
+      properties:
+        enable.idempotence: true          # broker de-duplicates producer retries (needs acks=all)
+        max.in.flight.requests.per.connection: 5   # safe with idempotence, order is preserved
+        linger.ms: 5                      # wait up to 5 ms to fill a batch (throughput vs latency)
+        retries: 2147483647               # retry until delivery.timeout.ms expires
+        delivery.timeout.ms: 15000        # upper bound for send() including retries
+        request.timeout.ms: 5000          # wait for a single broker response
+        max.block.ms: 8000                # max time send() blocks on metadata/buffer (fails fast if topic missing)
+        spring.json.add.type.headers: false   # consumer does not need the producer's Java class names
+
+server:
+  port: 8081
+  shutdown: graceful
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: always
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+app:
+  cors:
+    # Browser origins (comma separated) allowed to call the API, e.g. the React management UI.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}
+  security:
+    admin:
+      # No defaults on purpose: credentials must be supplied through the environment.
+      username: ${KAFKA_ADMIN_USERNAME}
+      password: ${KAFKA_ADMIN_PASSWORD}
+  kafka:
+    topics:
+      events: ${KAFKA_TOPIC_EVENTS:demo_events}
+      retry: ${KAFKA_TOPIC_RETRY:demo_events_retry}
+      dlt: ${KAFKA_TOPIC_DLT:demo_events_dlt}
+      # true creates the three demo topics at start up. Default false so topics are created through the REST API.
+      bootstrap-enabled: ${KAFKA_BOOTSTRAP_TOPICS:false}
+    topic-defaults:
+      partitions: 3
+      replication-factor: ${KAFKA_DEFAULT_REPLICATION_FACTOR:1}
+      retention-ms: 604800000             # 7 days
+    publish:
+      sync-timeout-ms: 10000
+    admin:
+      # Destructive operations are disabled by default.
+      delete-enabled: ${KAFKA_ADMIN_DELETE_ENABLED:false}
+      inspect-max-limit: 100
+      inspect-poll-timeout-ms: 3000
+      request-timeout-ms: 10000
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},correlationId=%X{correlationId:-}]"
+  level:
+    root: INFO
+    # INFO = one line per message. DEBUG adds the message payload and per-message details (may contain personal data).
+    com.sid.app.kafka: ${LOG_LEVEL_APP:INFO}
+    org.apache.kafka.clients: WARN
+
+---
+# Activate with SPRING_PROFILES_ACTIVE=json for machine readable (structured) logs.
+spring:
+  config:
+    activate:
+      on-profile: json
+logging:
+  structured:
+    format:
+      console: logstash

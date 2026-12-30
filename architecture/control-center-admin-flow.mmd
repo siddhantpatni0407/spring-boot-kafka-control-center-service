@@ -1,0 +1,44 @@
+flowchart TB
+    ui["react-kafka-control-center-ui"]
+
+    subgraph guard["Security and cross-cutting (both services)"]
+        cors["CORS<br/>CORS_ALLOWED_ORIGINS<br/>exposes Content-Disposition"]
+        auth["AdminAccessInterceptor<br/>HTTP Basic kafka-admin<br/>/api/kafka/**, /api/consumer/**, /api/events/**"]
+        corr["X-Correlation-Id<br/>MDC logging"]
+        err["Problem details<br/>400 / 401 / 404 / 409 / 503"]
+    end
+
+    ui --> cors --> auth --> corr
+
+    subgraph prod["kafka-producer-service :8081"]
+        ptopics["Topics<br/>list, create, configs,<br/>partitions, purge, delete"]
+        ppub["Publish<br/>single, bulk, order"]
+        pcfg["GET /api/kafka/config"]
+    end
+
+    subgraph cons["kafka-consumer-service :8082"]
+        cev["Events<br/>search, correlation, timeline,<br/>export CSV / JSON"]
+        crep["Replay<br/>one or all FAILED events<br/>failed summary"]
+        cord["Orders<br/>list, summary, export"]
+        cgrp["Consumer groups<br/>lag, reset, reset preview,<br/>skip, delete"]
+        clis["Listener control<br/>start, stop, pause, resume"]
+        ccfg["GET /api/consumer/config"]
+    end
+
+    corr --> prod
+    corr --> cons
+
+    kafka[("Kafka<br/>AdminClient + producer")]
+    pg[("PostgreSQL")]
+
+    ptopics -->|AdminClient| kafka
+    ppub -->|KafkaTemplate| kafka
+    pcfg --> kafka
+    cgrp -->|AdminClient| kafka
+    clis -->|MessageListenerContainer| kafka
+    cev --> pg
+    cord --> pg
+    crep -->|reprocess in one transaction| pg
+    crep -.->|"error again: keep FAILED"| pg
+
+    err -.-> ui

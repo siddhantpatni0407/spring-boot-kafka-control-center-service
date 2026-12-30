@@ -1,0 +1,312 @@
+# Start:   docker compose up --build -d
+# Stop:    docker compose down          (keeps named volumes = data survives)
+# Reset:   docker compose down -v       (also deletes volumes = Kafka, PostgreSQL, Prometheus, Grafana data)
+#
+# Every ${VAR:-default} can be overridden through a .env file (see .env.example).
+
+name: spring-boot-kafka-control-center-service
+
+services:
+  # ---------------------------------------------------------------------------
+  # Apache Kafka, KRaft mode (no ZooKeeper), one node that is broker and controller.
+  #   INTERNAL  kafka:19092      for containers on the Docker network
+  #   EXTERNAL  localhost:9092   for applications on the host machine
+  #   CONTROLLER kafka:9093      KRaft quorum traffic, not for clients
+  #   7071      Prometheus JMX exporter (java agent)
+  # ---------------------------------------------------------------------------
+  kafka:
+    build:
+      context: ./monitoring/kafka-jmx
+    image: kafka-demo/kafka-jmx:3.9.1
+    container_name: kafka
+    hostname: kafka
+    ports:
+      - "9092:9092"
+    environment:
+      CLUSTER_ID: "MkU3OEVBNTcwNTJENDM2Qk"
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:19092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:19092,EXTERNAL://${KAFKA_EXTERNAL_HOST:-localhost}:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      # Topics are created through the REST API, not implicitly by clients.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_DELETE_TOPIC_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: ${KAFKA_DEFAULT_REPLICATION_FACTOR:-1}
+      KAFKA_MIN_INSYNC_REPLICAS: 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: ${KAFKA_DEFAULT_REPLICATION_FACTOR:-1}
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: ${KAFKA_DEFAULT_REPLICATION_FACTOR:-1}
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Message retention: keep data 7 days, roll segments daily or at 256 MB.
+      KAFKA_LOG_RETENTION_HOURS: ${KAFKA_LOG_RETENTION_HOURS:-168}
+      KAFKA_LOG_SEGMENT_BYTES: 268435456
+      KAFKA_LOG_RETENTION_CHECK_INTERVAL_MS: 300000
+      # Prometheus JMX exporter on :7071
+      KAFKA_OPTS: -javaagent:/opt/jmx-exporter/jmx_prometheus_javaagent.jar=7071:/opt/jmx-exporter/kafka-broker.yml
+      KAFKA_HEAP_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      # KAFKA_OPTS is cleared for the CLI, otherwise it would start a second JMX exporter on port 7071.
+      test: ["CMD-SHELL", "KAFKA_OPTS= /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:19092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 20s
+      retries: 10
+      start_period: 30s
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16.3-alpine
+    container_name: postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kafka_demo_db}
+      POSTGRES_USER: ${POSTGRES_USER:-kafka_demo}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  kafka-producer-service:
+    build:
+      context: .
+      dockerfile: kafka-producer-service/Dockerfile
+    image: kafka-demo/kafka-producer-service:1.0.0
+    container_name: kafka-producer-service
+    ports:
+      - "8081:8081"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:4173}
+      LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
+      SPRING_PROFILES_ACTIVE: json
+      KAFKA_ADMIN_USERNAME: ${KAFKA_ADMIN_USERNAME:-kafka-admin}
+      KAFKA_ADMIN_PASSWORD: ${KAFKA_ADMIN_PASSWORD:-admin}
+      KAFKA_ADMIN_DELETE_ENABLED: ${KAFKA_ADMIN_DELETE_ENABLED:-false}
+      KAFKA_BOOTSTRAP_TOPICS: ${KAFKA_BOOTSTRAP_TOPICS:-true}
+      KAFKA_DEFAULT_REPLICATION_FACTOR: ${KAFKA_DEFAULT_REPLICATION_FACTOR:-1}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  kafka-consumer-service:
+    build:
+      context: .
+      dockerfile: kafka-consumer-service/Dockerfile
+    image: kafka-demo/kafka-consumer-service:1.0.0
+    container_name: kafka-consumer-service
+    ports:
+      - "8082:8082"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:4173}
+      LOG_LEVEL_APP: ${LOG_LEVEL_APP:-INFO}
+      SPRING_PROFILES_ACTIVE: json
+      KAFKA_ADMIN_USERNAME: ${KAFKA_ADMIN_USERNAME:-kafka-admin}
+      KAFKA_ADMIN_PASSWORD: ${KAFKA_ADMIN_PASSWORD:-admin}
+      KAFKA_CONSUMER_MODE: ${KAFKA_CONSUMER_MODE:-single}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-kafka_demo_db}
+      DB_USERNAME: ${POSTGRES_USER:-kafka_demo}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Kafka UI (kafbat is the maintained fork of provectus/kafka-ui). Uses the INTERNAL listener.
+  # ---------------------------------------------------------------------------
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1
+    container_name: kafka-ui
+    ports:
+      - "8085:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: kafka-demo
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:19092
+      DYNAMIC_CONFIG_ENABLED: "false"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Exposes topic, offset and consumer group metrics on :9308
+  # ---------------------------------------------------------------------------
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.12.0
+    container_name: kafka-exporter
+    command:
+      - --kafka.server=kafka:19092
+      - --web.listen-address=:9308
+    ports:
+      - "9308:9308"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/kafka-overview.json
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Log pipeline: producer/consumer stdout (JSON) -> Filebeat -> Elasticsearch -> Kibana (:5601)
+  # ---------------------------------------------------------------------------
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
+    container_name: elasticsearch
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"      # demo only, enable security before exposing this
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "9200:9200"
+    volumes:
+      - elasticsearch_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200/_cluster/health | grep -qE '\"status\":\"(green|yellow)\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.17.4
+    container_name: kibana
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:5601/api/status | grep -q '\"level\":\"available\"'"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.17.4
+    container_name: filebeat
+    user: root
+    command: ["filebeat", "-e", "--strict.perms=false"]
+    volumes:
+      - ./monitoring/filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - filebeat_data:/usr/share/filebeat/data
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    networks:
+      - kafka-demo-net
+    restart: unless-stopped
+
+  # One-shot job: creates the "kafka-demo-logs-*" data view and imports the two dashboards
+  # (Producer service logs, Consumer service logs) from monitoring/kibana/dashboards.ndjson.
+  kibana-setup:
+    image: curlimages/curl:8.11.1
+    container_name: kibana-setup
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        curl -s -o /dev/null -X POST http://kibana:5601/api/data_views/data_view \
+          -H 'kbn-xsrf: true' -H 'Content-Type: application/json' \
+          -d '{"override":true,"data_view":{"id":"kafka-demo-logs","title":"kafka-demo-logs-*","name":"Kafka demo logs","timeFieldName":"@timestamp"}}' && echo
+        curl -s -X POST 'http://kibana:5601/api/saved_objects/_import?overwrite=true' \
+          -H 'kbn-xsrf: true' -F file=@/dashboards.ndjson && echo
+    volumes:
+      - ./monitoring/kibana/dashboards.ndjson:/dashboards.ndjson:ro
+    depends_on:
+      kibana:
+        condition: service_healthy
+    networks:
+      - kafka-demo-net
+    restart: "no"
+
+networks:
+  kafka-demo-net:
+    name: spring-boot-kafka-control-center-service-net
+    driver: bridge
+
+volumes:
+  kafka_data:
+  postgres_data:
+  prometheus_data:
+  grafana_data:
+  elasticsearch_data:
+  filebeat_data:

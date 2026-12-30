@@ -1,0 +1,59 @@
+# JMX exporter rules for a Kafka broker (KRaft, combined broker + controller).
+# Only the MBeans listed here are exported; everything else is dropped on purpose to keep the
+# number of time series small. JVM metrics (jvm_*, process_*) are added by the agent itself.
+lowercaseOutputName: true
+lowercaseOutputLabelNames: true
+rules:
+  # --- Broker throughput, per topic (label "topic") -------------------------------------------
+  - pattern: kafka.server<type=BrokerTopicMetrics, name=(MessagesInPerSec|BytesInPerSec|BytesOutPerSec|BytesRejectedPerSec|FailedProduceRequestsPerSec|FailedFetchRequestsPerSec|TotalProduceRequestsPerSec|TotalFetchRequestsPerSec), topic=(.+)><>Count
+    name: kafka_server_brokertopicmetrics_$1_total
+    type: COUNTER
+    labels:
+      topic: "$2"
+
+  # --- Broker throughput, all topics --------------------------------------------------------
+  - pattern: kafka.server<type=BrokerTopicMetrics, name=(MessagesInPerSec|BytesInPerSec|BytesOutPerSec|BytesRejectedPerSec|FailedProduceRequestsPerSec|FailedFetchRequestsPerSec|TotalProduceRequestsPerSec|TotalFetchRequestsPerSec)><>Count
+    name: kafka_server_brokertopicmetrics_$1_total
+    type: COUNTER
+
+  # --- Replication health -------------------------------------------------------------------
+  - pattern: kafka.server<type=ReplicaManager, name=(UnderReplicatedPartitions|UnderMinIsrPartitionCount|PartitionCount|LeaderCount|OfflineReplicaCount)><>Value
+    name: kafka_server_replicamanager_$1
+    type: GAUGE
+
+  # --- Controller / cluster state ------------------------------------------------------------
+  - pattern: kafka.controller<type=KafkaController, name=(ActiveControllerCount|OfflinePartitionsCount|GlobalTopicCount|GlobalPartitionCount)><>Value
+    name: kafka_controller_kafkacontroller_$1
+    type: GAUGE
+
+  # BrokerState: 3 = RUNNING
+  - pattern: kafka.server<type=KafkaServer, name=BrokerState><>Value
+    name: kafka_server_kafkaserver_brokerstate
+    type: GAUGE
+
+  # --- Request handling ----------------------------------------------------------------------
+  - pattern: kafka.server<type=KafkaRequestHandlerPool, name=RequestHandlerAvgIdlePercent><>OneMinuteRate
+    name: kafka_server_kafkarequesthandlerpool_requesthandleravgidlepercent_oneminuterate
+    type: GAUGE
+
+  # RequestsPerSec has an extra "version" (API version) key, so it must be part of the pattern.
+  - pattern: kafka.network<type=RequestMetrics, name=RequestsPerSec, request=(Produce|FetchConsumer|FetchFollower), version=(.+)><>Count
+    name: kafka_network_requestmetrics_requests_total
+    type: COUNTER
+    labels:
+      request: "$1"
+      version: "$2"
+
+  - pattern: kafka.network<type=RequestMetrics, name=TotalTimeMs, request=(Produce|FetchConsumer|FetchFollower)><>(Mean|99thPercentile)
+    name: kafka_network_requestmetrics_totaltimems_$2
+    type: GAUGE
+    labels:
+      request: "$1"
+
+  # --- Log size per partition --------------------------------------------------------------
+  - pattern: kafka.log<type=Log, name=Size, topic=(.+), partition=(.+)><>Value
+    name: kafka_log_log_size
+    type: GAUGE
+    labels:
+      topic: "$1"
+      partition: "$2"

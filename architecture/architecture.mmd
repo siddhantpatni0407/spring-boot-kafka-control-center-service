@@ -1,0 +1,80 @@
+flowchart LR
+    user([Operator / Developer])
+
+    subgraph host["Host machine"]
+        direction TB
+        react["react-kafka-control-center-ui<br/>Vite dev :5173 or nginx :4173<br/>runtime config.js"]
+        swagger["Swagger UI / curl / Postman"]
+    end
+
+    subgraph docker["Docker network: spring-boot-kafka-control-center-service-net"]
+        direction LR
+
+        subgraph apps["Spring Boot services"]
+            direction TB
+            producer["kafka-producer-service :8081<br/>Orders + events API<br/>Admin API: topics, configs, purge<br/>Basic auth + CORS"]
+            consumer["kafka-consumer-service :8082<br/>Listeners, events, orders<br/>Groups, offsets, replay, export<br/>Admin API: Basic auth + CORS"]
+        end
+
+        subgraph kafkabox["Apache Kafka 3.9 (KRaft, single node)"]
+            direction TB
+            kafka[("Broker + Controller<br/>INTERNAL kafka:19092<br/>EXTERNAL localhost:9092<br/>CONTROLLER kafka:9093")]
+            t1["demo_events<br/>3 partitions"]
+            t2["demo_events_retry"]
+            t3["demo_events_dlt"]
+        end
+
+        pg[("PostgreSQL :5432<br/>kafka_demo_db<br/>events, orders, retry attempts<br/>Liquibase")]
+
+        subgraph obs["Observability"]
+            direction TB
+            kui["Kafka UI :8085"]
+            exporter["kafka-exporter :9308<br/>topic, offset, lag"]
+            jmx["JMX exporter agent :7071<br/>broker JVM metrics"]
+            prom["Prometheus :9090<br/>7 day retention"]
+            graf["Grafana :3000<br/>filters: topic, group, service"]
+        end
+    end
+
+    user --> react
+    user --> swagger
+    user --> kui
+    user --> graf
+
+    react -->|"REST: publish, topics, configs<br/>(Basic auth)"| producer
+    react -->|"REST: events, orders, groups,<br/>listeners, replay, export"| consumer
+    swagger --> producer
+    swagger --> consumer
+
+    producer -->|"produce JSON<br/>key = customerId, acks=all"| t1
+    t1 -->|"group demo-events-consumer-group"| consumer
+    consumer -->|"in-place retries exhausted"| t2
+    t2 -->|"retry group, delayed"| consumer
+    consumer -->|"retries exhausted or invalid"| t3
+    t3 -->|"dlt group: store as FAILED"| consumer
+    consumer -->|"JPA + Liquibase<br/>events + orders in one transaction"| pg
+
+    t1 --- kafka
+    t2 --- kafka
+    t3 --- kafka
+
+    producer -. "AdminClient: topics, configs,<br/>partitions, purge" .-> kafka
+    consumer -. "AdminClient: groups, offsets,<br/>reset / skip" .-> kafka
+    kui -. "admin / browse" .-> kafka
+    exporter -. "AdminClient" .-> kafka
+    jmx -. "inside broker JVM" .- kafka
+
+    prom -->|"scrape /actuator/prometheus"| producer
+    prom -->|"scrape /actuator/prometheus"| consumer
+    prom -->|scrape| exporter
+    prom -->|scrape| jmx
+    graf -->|PromQL| prom
+
+    classDef svc fill:#e8f1ff,stroke:#2f6fed,color:#0b2a66
+    classDef store fill:#fff4e0,stroke:#e08a00,color:#5a3600
+    classDef mon fill:#eaf7ee,stroke:#2e9e55,color:#0f4a25
+    classDef ui fill:#f3e8ff,stroke:#8b45d6,color:#3b1466
+    class producer,consumer svc
+    class kafka,pg,t1,t2,t3 store
+    class kui,exporter,jmx,prom,graf mon
+    class react,swagger ui
